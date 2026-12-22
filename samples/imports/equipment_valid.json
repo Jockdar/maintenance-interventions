@@ -1,0 +1,7 @@
+{
+  "equipment": [
+    {"site_code": "FES", "code": "PUMP-01", "name": "Main pump", "category": "pump"},
+    {"site_code": "FES", "code": "FAN-01", "name": "Extraction fan", "category": "fan"},
+    {"site_code": "CAS", "code": "CRANE-01", "name": "Workshop crane", "category": "crane"}
+  ]
+}

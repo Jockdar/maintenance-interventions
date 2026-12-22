@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}Error{% endblock %}
+{% block content %}
+<div class="alert alert-danger" role="alert">{{ message }}</div>
+<p>Go back to the list and continue from there.</p>
+<a class="btn btn-primary" href="/">Go to the interventions</a>
+{% endblock %}

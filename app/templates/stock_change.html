@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% from "macros.html" import alerts %}
+{% set receiving = kind == "receive" %}
+{% set title = "Receive parts" if receiving else "Adjust stock" %}
+{% set return_to = "/stock/" ~ kind %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<a class="small" href="/stock{{ '?site_id=' ~ site.id if site }}">Back to the stock</a>
+<h1 class="h3 mt-1 mb-3">{{ title }}</h1>
+{{ alerts(errors, hint) }}
+<form method="post" action="/stock/{{ kind }}" class="col-lg-6">
+  <input type="hidden" name="operation_key" value="{{ typed.operation_key }}">
+  {% if row %}
+  <input type="hidden" name="site_id" value="{{ site.id }}">
+  <input type="hidden" name="part_id" value="{{ part.id }}">
+  <p class="mb-1"><strong>{{ part.name }}</strong> ({{ part.reference }}), {{ site.name }}</p>
+  <p>{{ row.physical }} in stock, {{ row.reserved }} reserved, {{ row.available }} available</p>
+  {% else %}
+  <div class="mb-3">
+    <label for="site_id" class="form-label required">Site</label>
+    <select id="site_id" name="site_id" class="form-select" required>
+      <option value="">Choose a site</option>
+      {% for s in sites %}<option value="{{ s.id }}" {{ "selected" if typed.site_id == s.id|string }}>{{ s.name }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="mb-3">
+    <label for="part_id" class="form-label required">Part</label>
+    <select id="part_id" name="part_id" class="form-select" required>
+      <option value="">Choose a part</option>
+      {% for p in parts %}<option value="{{ p.id }}" {{ "selected" if typed.part_id == p.id|string }}>{{ p.name }} ({{ p.reference }})</option>{% endfor %}
+    </select>
+  </div>
+  {% endif %}
+  <div class="mb-3">
+    <label for="quantity" class="form-label required">{{ "Quantity received" if receiving else "Change" }}</label>
+    <input type="number" id="quantity" name="quantity" class="form-control" required
+           min="{{ 1 if receiving else -1000000 }}" max="1000000" value="{{ typed.quantity }}">
+    {% if not receiving %}<div class="form-text">For example -2 if two parts are missing, or 3 if three more were found. Reserved parts cannot be removed.</div>{% endif %}
+  </div>
+  <button class="btn btn-primary">{{ title }}</button>
+</form>
+{% endblock %}

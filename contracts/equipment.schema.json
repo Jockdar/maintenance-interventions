@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Equipment catalog",
+  "description": "Duplicate keys are allowed here on purpose: the import rejects them record by record.",
+  "type": "object",
+  "required": ["equipment"],
+  "additionalProperties": false,
+  "properties": {
+    "equipment": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["site_code", "code", "name", "category"],
+        "additionalProperties": false,
+        "properties": {
+          "site_code": { "$ref": "#/$defs/text", "maxLength": 50 },
+          "code": { "$ref": "#/$defs/text", "maxLength": 50 },
+          "name": { "$ref": "#/$defs/text", "maxLength": 200 },
+          "category": { "$ref": "#/$defs/text", "maxLength": 50 }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "text": {
+      "description": "Not empty, no space at the beginning or the end, no control character or half character (PostgreSQL cannot store them).",
+      "type": "string",
+      "pattern": "^(?!\\s)[^\\u0000-\\u001f\\ud800-\\udfff]+(?<!\\s)$(?!\\n)"
+    }
+  }
+}

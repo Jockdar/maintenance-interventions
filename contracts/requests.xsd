@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Duplicate external_ref values are allowed here on purpose (no xs:unique, no xs:key):
+     the import rejects them record by record. -->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+
+  <xs:element name="requests">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="request" type="requestType" maxOccurs="unbounded"/>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+
+  <xs:complexType name="requestType">
+    <xs:sequence>
+      <xs:element name="site_code" type="codeType"/>
+      <xs:element name="equipment_code" type="codeType"/>
+      <xs:element name="title" type="titleType"/>
+      <xs:element name="description" type="descriptionType"/>
+      <xs:element name="priority" type="priorityType"/>
+    </xs:sequence>
+    <xs:attribute name="external_ref" type="codeType" use="required"/>
+  </xs:complexType>
+
+  <!-- xs:token ignores surrounding spaces, so a value made only of spaces is empty. -->
+  <xs:simpleType name="codeType">
+    <xs:restriction base="xs:token">
+      <xs:minLength value="1"/>
+      <xs:maxLength value="50"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="titleType">
+    <xs:restriction base="xs:token">
+      <xs:minLength value="1"/>
+      <xs:maxLength value="200"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="descriptionType">
+    <xs:restriction base="xs:string">
+      <xs:maxLength value="5000"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="priorityType">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="low"/>
+      <xs:enumeration value="medium"/>
+      <xs:enumeration value="high"/>
+      <xs:enumeration value="critical"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+</xs:schema>

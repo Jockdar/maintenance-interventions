@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% from "macros.html" import alerts %}
+{% set config = kinds[kind] %}
+{% block title %}Reference data{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+  <h1 class="h3 mb-0">Reference data</h1>
+  <a class="btn btn-primary" href="/reference/{{ kind }}/new">+ New {{ config.name }}</a>
+</div>
+{{ alerts([], notice=notice) }}
+
+<ul class="nav nav-tabs mb-3" aria-label="Kind of data">
+  {% for name in kinds %}
+  <li class="nav-item"><a class="nav-link px-2 px-md-3 {{ 'active' if name == kind }}" href="/reference/{{ name }}" {% if name == kind %}aria-current="true"{% endif %}>{{ name|label }}</a></li>
+  {% endfor %}
+</ul>
+
+{% if kind == "equipment" %}
+<section class="card card-body mb-4" id="top">
+  <div class="d-flex flex-wrap align-items-center gap-3 mb-2">
+    <h2 class="h5 mb-0">Most interventions</h2>
+    <nav class="nav nav-pills nav-fill small" aria-label="Period">
+      {% for days, text in periods.items() %}<a class="nav-link py-1 px-2 {{ 'active' if days == period }}" href="?days={{ days }}#top" {% if days == period %}aria-current="true"{% endif %}>{{ text }}</a>{% endfor %}
+    </nav>
+  </div>
+  {% if top %}
+  <div class="table-responsive">
+  <table class="table mb-0">
+    <thead><tr><th>Equipment</th><th>Site</th><th class="text-end">Interventions</th><th>Last one created</th></tr></thead>
+    <tbody>
+      {% for row in top %}
+      <tr><td>{{ row.code }}: {{ row.name }}</td><td>{{ row.site_name }}</td><td class="text-end">{{ row.interventions }}</td><td class="text-nowrap">{{ row.last_created_at|datetime }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="mb-0">No intervention was created in this period. Choose a longer one.</p>
+  {% endif %}
+</section>
+<h2 class="h5">All equipment</h2>
+{% endif %}
+
+{% if records %}
+<div class="table-responsive">
+<table class="table table-hover align-middle" id="records">
+  <thead><tr>
+    {% if kind == "equipment" %}<th>Site</th>{% endif %}
+    <th>{{ config.code[1] }}</th>
+    {% for _, text, _ in config.fields %}<th>{{ text }}</th>{% endfor %}
+    {% if kind == "technicians" %}<th>State</th>{% endif %}
+    <th>Actions</th>
+  </tr></thead>
+  <tbody>
+    {% for record in records %}
+    <tr>
+      {% if kind == "equipment" %}<td>{{ record.site_name }}</td>{% endif %}
+      <td class="text-nowrap">{{ record[config.code[0]] }}</td>
+      {% for field, _, _ in config.fields %}<td>{{ record[field] }}</td>{% endfor %}
+      {% if kind == "technicians" %}<td><span class="badge text-bg-{{ 'success' if record.is_active else 'secondary' }}">{{ "Active" if record.is_active else "Inactive" }}</span></td>{% endif %}
+      <td><a class="btn btn-sm btn-outline-primary" href="/reference/{{ kind }}/{{ record.id }}">Edit<span class="visually-hidden">: {{ record[config.code[0]] }}</span></a></td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<p>There is nothing here yet. <a href="/reference/{{ kind }}/new">Create the first {{ config.name }}</a>.</p>
+{% endif %}
+{% endblock %}

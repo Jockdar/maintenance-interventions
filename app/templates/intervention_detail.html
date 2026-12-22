@@ -1,0 +1,263 @@
+{% extends "base.html" %}
+{% from "macros.html" import alerts, status_badge, pending_badge with context %}
+{% set return_to = "/interventions/" ~ intervention.id %}
+{% set base = "/interventions/" ~ intervention.id %}
+{% block title %}{{ intervention.title }}{% endblock %}
+
+{# After a refusal, only the refused form gets back its reason. #}
+{% macro reason_field(action) %}
+<label for="{{ action }}_reason" class="form-label required">Reason</label>
+<input id="{{ action }}_reason" name="reason" class="form-control mb-3" maxlength="200" required
+       value="{{ typed.reason if typed.action == action else default_reasons[action] }}">
+{% endmacro %}
+
+{# One line of the reservation form. #}
+{% macro part_line(line=None) %}
+<div class="line row g-2 mb-2">
+  <div class="col-8">
+    <select name="part_id" class="form-select" aria-label="Part">
+      <option value="">Choose a part</option>
+      {% for part in site_stock %}
+      <option value="{{ part.part_id }}" {{ "selected" if line and line.part_id == part.part_id|string }}>{{ part.name }} ({{ part.reference }}): {{ part.available }} available</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="col-4">
+    <input type="number" name="quantity" class="form-control" min="1" max="1000000" placeholder="Quantity" aria-label="Quantity" value="{{ line.quantity if line }}">
+  </div>
+</div>
+{% endmacro %}
+
+{% macro report_content(report) %}
+<dl class="row mb-0">
+  <dt class="col-sm-4">Type</dt><dd class="col-sm-8">{{ report.type|label }}</dd>
+  <dt class="col-sm-4">Date of the work</dt><dd class="col-sm-8">{{ report.performed_at|datetime }}</dd>
+  <dt class="col-sm-4">Author</dt><dd class="col-sm-8">{{ intervention.closure_author_name }}</dd>
+  <dt class="col-sm-4">Summary</dt><dd class="col-sm-8" style="white-space: pre-line">{{ report.summary }}</dd>
+  {% if report.type == "repair" %}
+  <dt class="col-sm-4">Symptoms</dt><dd class="col-sm-8">{% for symptom in report.symptoms %}<div>{{ symptom }}</div>{% endfor %}</dd>
+  <dt class="col-sm-4">Diagnosis</dt><dd class="col-sm-8" style="white-space: pre-line">{{ report.diagnosis }}</dd>
+  {% endif %}
+</dl>
+{% if report.checklist %}
+<div class="table-responsive">
+<table class="table align-middle">
+  <thead><tr><th>Checklist item</th><th>Result</th><th>Comment</th></tr></thead>
+  <tbody>
+    {% for line in report.checklist %}
+    <tr><td>{{ line.item }}</td><td><span class="badge text-bg-{{ 'success' if line.ok else 'danger' }}">{{ "OK" if line.ok else "Not OK" }}</span></td><td>{{ line.comment }}</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+{% if report.measurements %}
+<div class="table-responsive">
+<table class="table align-middle">
+  <thead><tr><th>Measurement</th><th class="text-end">Value</th><th class="text-end">Minimum</th><th class="text-end">Maximum</th><th>Tolerance</th></tr></thead>
+  <tbody>
+    {% for line in report.measurements %}
+    <tr><td>{{ line.name }}</td><td class="text-end text-nowrap">{{ line.value }} {{ line.unit }}</td><td class="text-end">{{ line.min }}</td><td class="text-end">{{ line.max }}</td><td><span class="badge text-bg-{{ 'danger' if line.out_of_tolerance else 'success' }}">{{ "Out of tolerance" if line.out_of_tolerance else "Within limits" }}</span></td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+{% if report.actions %}
+<div class="table-responsive">
+<table class="table">
+  <thead><tr><th>Action</th><th class="text-end">Duration</th></tr></thead>
+  <tbody>{% for line in report.actions %}<tr><td>{{ line.description }}</td><td class="text-end">{{ line.duration_min }} min</td></tr>{% endfor %}</tbody>
+</table>
+</div>
+{% endif %}
+{% endmacro %}
+
+{% block content %}
+{% set reserved = parts|selectattr("status", "equalto", "active")|sum(attribute="quantity") %}
+<a class="small" href="/">Back to the interventions</a>
+<div class="d-flex flex-wrap align-items-center gap-2 mt-1">
+  <h1 class="h3 mb-0">{{ intervention.title }}</h1>
+  {{ status_badge(intervention.status) }}
+  {% if closure_pending %}{{ pending_badge() }}{% endif %}
+</div>
+<p class="text-secondary">{{ intervention.equipment_code }}: {{ intervention.equipment_name }}, {{ intervention.site_name }}</p>
+
+{{ alerts(errors, hint, notice) }}
+
+{% set state_text = {"done": "done", "current": "current step", "todo": "not reached", "stopped": "cancelled here"} %}
+<ol class="steps my-4" aria-label="Progress">
+  {% for step in steps %}
+  <li class="{{ step.state }}" {% if step.state == "current" %}aria-current="step"{% endif %}>
+    {{ step.status|label }}
+    {% if step.state == "stopped" %}<div>Cancelled here</div>
+    {% else %}<span class="visually-hidden">({{ state_text[step.state] }})</span>{% endif %}
+  </li>
+  {% endfor %}
+</ol>
+
+<div class="row g-4">
+  <div class="col-lg-8">
+    {% if closure_pending %}
+    <section id="next-step" class="alert alert-warning mb-4">
+      <h2 class="h5">Closure pending</h2>
+      <p>{{ intervention.closure_author_name }} sent the closing report on {{ intervention.closure_started_at|datetime }}, but the closure did not finish.
+        The report is kept. The intervention is still in progress, and no part was consumed.</p>
+      <p>Resuming finishes the closure with this report. Until then, nothing else can be changed.</p>
+      <form method="post" action="{{ base }}/resume"><button class="btn btn-primary">Resume closure</button></form>
+    </section>
+    {% else %}
+    <section id="next-step" class="card {{ 'border-primary' if next_step }} mb-4">
+      <div class="card-body">
+        <h2 class="h5">Next step</h2>
+        {% if next_step == "assign" %}
+        <form method="post" action="{{ base }}/assign">
+          <p>Choose the technician who will do the work.</p>
+          <label for="technician_id" class="form-label required">Technician</label>
+          <select id="technician_id" name="technician_id" class="form-select mb-3" required>
+            <option value="">Choose a technician</option>
+            {% for t in technicians %}
+            <option value="{{ t.id }}" {{ "selected" if typed.technician_id == t.id|string }}>{{ t.full_name }}</option>
+            {% endfor %}
+          </select>
+          {{ reason_field("assign") }}
+          <button class="btn btn-primary">Assign technician</button>
+        </form>
+        {% elif next_step == "start" %}
+        <form method="post" action="{{ base }}/start">
+          <p>{{ intervention.technician_name }} is assigned. Start when the work begins.</p>
+          {{ reason_field("start") }}
+          <button class="btn btn-primary">Start work</button>
+        </form>
+        {% elif next_step == "close" %}
+        <p>When the work is done, enter its report to close the intervention.</p>
+        <a class="btn btn-primary" href="{{ base }}/close">Close with a report</a>
+        {% elif intervention.status == "closed" %}
+        <p class="mb-0">None. This intervention is closed.</p>
+        {% else %}
+        <p class="mb-0">None. This intervention is cancelled, and its history is kept below.</p>
+        {% endif %}
+      </div>
+    </section>
+    {% endif %}
+
+    <section class="mb-4">
+      <h2 class="h5">Information</h2>
+      <dl class="row mb-0">
+        <dt class="col-sm-4">Priority</dt>
+        <dd class="col-sm-8">{{ intervention.priority|label }}</dd>
+        <dt class="col-sm-4">Technician</dt>
+        <dd class="col-sm-8">{{ intervention.technician_name or "Not assigned" }}</dd>
+        <dt class="col-sm-4">Site</dt>
+        <dd class="col-sm-8">{{ intervention.site_name }} ({{ intervention.site_code }})</dd>
+        <dt class="col-sm-4">Equipment category</dt>
+        <dd class="col-sm-8">{{ intervention.equipment_category|label }}</dd>
+        {% if intervention.external_ref %}
+        <dt class="col-sm-4">External reference</dt>
+        <dd class="col-sm-8">{{ intervention.external_ref }}</dd>
+        {% endif %}
+        <dt class="col-sm-4">Created</dt>
+        <dd class="col-sm-8">{{ intervention.created_at|datetime }}</dd>
+        <dt class="col-sm-4">Description</dt>
+        <dd class="col-sm-8" style="white-space: pre-line">{{ intervention.description or "None" }}</dd>
+      </dl>
+    </section>
+
+    <section id="parts" class="mb-4">
+      <h2 class="h5">Parts</h2>
+      {% if parts %}
+      <div class="table-responsive">
+      <table class="table align-middle">
+        <thead><tr><th>Part</th><th class="text-end">Quantity</th><th>State</th><th>Reserved by</th><th>Date</th></tr></thead>
+        <tbody>
+          {% set states = {"active": ("Reserved", "primary"), "consumed": ("Consumed", "success"), "released": ("Released", "secondary")} %}
+          {% for part in parts %}
+          <tr>
+            <td>{{ part.name }} <span class="text-secondary text-nowrap">{{ part.reference }}</span></td>
+            <td class="text-end">{{ part.quantity }}</td>
+            <td><span class="badge text-bg-{{ states[part.status][1] }}">{{ states[part.status][0] }}</span></td>
+            <td>{{ part.author_name }}</td>
+            <td class="text-nowrap">{{ part.created_at|datetime }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      </div>
+      {% elif "assign" in actions %}
+      <p>No part is reserved. Assign a technician first, then parts can be reserved.</p>
+      {% else %}
+      <p>No part was reserved for this intervention.</p>
+      {% endif %}
+
+      {% if "reserve" in actions %}
+      <form method="post" action="{{ base }}/reserve" class="card card-body">
+        <h3 class="h6">Reserve parts at {{ intervention.site_name }}</h3>
+        <p class="small text-secondary">All the lines are reserved together, or none if a part is short.</p>
+        <input type="hidden" name="reservation_id" value="{{ reservation_id }}">
+        <div id="part-lines">
+          {% for line in typed.lines or [None] %}{{ part_line(line) }}{% endfor %}
+          <noscript>{{ part_line() }}{{ part_line() }}</noscript>
+          <template id="part-line">{{ part_line() }}</template>
+        </div>
+        <div class="d-flex gap-2">
+          <button class="btn btn-outline-primary">Reserve parts</button>
+          <button type="button" class="btn btn-link js-only" data-add-line="part-line">Add another part</button>
+        </div>
+      </form>
+      {% endif %}
+    </section>
+
+    <section id="report" class="mb-4">
+      <h2 class="h5">Report</h2>
+      {% if report.state == "final" %}
+      {{ report_content(report.content) }}
+      {% elif report.state == "unavailable" %}
+      <div class="alert alert-warning">The report cannot be loaded, because MongoDB is not available. The rest of this page is up to date. Reload it later to see the report.</div>
+      {% elif report.state == "missing" %}
+      <div class="alert alert-warning">The report of this intervention was not found in MongoDB.</div>
+      {% elif report.state == "pending" %}
+      <p>There is no final report yet: the closure is pending.</p>
+      {% elif intervention.status == "cancelled" %}
+      <p>None. This intervention was cancelled.</p>
+      {% else %}
+      <p>None yet. The report is entered when the intervention is closed.</p>
+      {% endif %}
+    </section>
+
+    <section>
+      <h2 class="h5">History</h2>
+      <div class="table-responsive">
+      <table class="table">
+        <thead><tr><th>Date</th><th>Status</th><th>Time in this status</th><th>Author</th><th>Reason</th></tr></thead>
+        <tbody>
+          {% for event in history %}
+          <tr>
+            <td class="text-nowrap">{{ event.created_at|datetime }}</td>
+            <td>{{ status_badge(event.to_status) }}</td>
+            <td>{% if event.duration is not none %}{{ event.duration|duration }}{{ " until now" if loop.last }}{% endif %}</td>
+            <td>{{ event.author_name }}</td>
+            <td>{{ event.reason }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      </div>
+    </section>
+  </div>
+
+  {# Interventions are never deleted: cancelling keeps the history. #}
+  {% if "cancel" in actions %}
+  <div class="col-lg-4">
+    <section class="card border-danger">
+      <form method="post" action="{{ base }}/cancel" class="card-body">
+        <h2 class="h5 text-danger">Cancel this intervention</h2>
+        <p>This is final. The intervention and its history are kept.
+          {% if reserved %}The parts reserved for it ({{ reserved }}) become available again.{% endif %}</p>
+        {{ reason_field("cancel") }}
+        <button class="btn btn-outline-danger">Cancel intervention</button>
+      </form>
+    </section>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

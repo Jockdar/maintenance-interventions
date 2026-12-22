@@ -1,0 +1,16 @@
+{# Every message says what happened (errors or notice), then what to do next (hint). #}
+{% macro alerts(errors, hint=None, notice=None) %}
+  {% if notice %}<div class="alert alert-success" role="status">{{ notice }}</div>{% endif %}
+  {% if errors %}
+  <div class="alert alert-danger" role="alert">
+    {% for error in errors %}<div>{{ error }}</div>{% endfor %}
+    {% if hint %}<div>{{ hint }}</div>{% endif %}
+  </div>
+  {% endif %}
+{% endmacro %}
+
+{% macro status_badge(status) %}<span class="badge text-bg-{{ STATUS_COLORS[status] }}">{{ status|label }}</span>{% endmacro %}
+
+{% macro pending_badge() %}<span class="badge text-bg-warning">Closure pending</span>{% endmacro %}
+
+{% macro import_kind(kind) %}{{ {"equipment_json": "Equipment catalog", "requests_xml": "Intervention requests"}[kind] }}{% endmacro %}

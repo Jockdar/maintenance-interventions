@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% from "macros.html" import alerts, pending_badge %}
+{% block title %}Reports{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">Reports</h1>
+
+<form method="get" action="/reports" class="row g-2 align-items-end mb-3"
+      hx-get="/reports" hx-trigger="change, submit" hx-select="#results" hx-target="#results"
+      hx-swap="outerHTML" hx-push-url="true" hx-sync="this:replace">
+  <div class="col-6 col-md-3 col-xl-2">
+    <label for="type" class="form-label small mb-1">Type</label>
+    <select id="type" name="type" class="form-select form-select-sm">
+      <option value="">All types</option>
+      {% for type in ["inspection", "repair"] %}<option value="{{ type }}" {{ "selected" if typed.type == type }}>{{ type|label }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="col-6 col-md-3 col-xl-2">
+    <label for="site_code" class="form-label small mb-1">Site</label>
+    <select id="site_code" name="site_code" class="form-select form-select-sm">
+      <option value="">All sites</option>
+      {% for site in sites %}<option value="{{ site.code }}" {{ "selected" if typed.site_code == site.code }}>{{ site.name }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="col-12 col-md-6 col-xl-4">
+    <label for="text" class="form-label small mb-1">Words in the summary, symptoms, diagnosis or actions</label>
+    <input type="search" id="text" name="text" class="form-control form-control-sm" maxlength="200" value="{{ typed.text }}">
+  </div>
+  <div class="col-auto">
+    <div class="form-check mb-1">
+      <input type="checkbox" class="form-check-input" id="out_of_tolerance" name="out_of_tolerance" value="true" {{ "checked" if typed.out_of_tolerance == "true" }}>
+      <label class="form-check-label small" for="out_of_tolerance">Out of tolerance only</label>
+    </div>
+  </div>
+  <div class="col-auto">
+    <button class="btn btn-sm btn-secondary">Search</button>
+    <a class="btn btn-sm btn-link" href="/reports">Clear filters</a>
+  </div>
+</form>
+
+<div id="results">
+  {{ alerts(errors, hint) }}
+  {% if result.rows %}
+  <div class="table-responsive">
+  <table class="table table-hover align-middle">
+    <thead>
+      <tr><th>Intervention</th><th>Summary</th><th>Type</th><th>Equipment</th><th>Author</th><th>Date of the work</th><th>State</th></tr>
+    </thead>
+    <tbody>
+      {% for row in result.rows %}
+      <tr>
+        <td>{% if row.closure %}<a href="/interventions/{{ row.intervention_id }}#report">{{ row.closure.title }}</a>{% else %}Unknown{% endif %}</td>
+        <td>{{ row.summary|truncate(120) }}
+          {% for m in row.measurements or [] if m.out_of_tolerance %}<div class="small text-danger">{{ m.name }}: {{ m.value }} {{ m.unit }}, limits {{ m.min }} to {{ m.max }}</div>{% endfor %}</td>
+        <td>{{ row.type|label }}</td>
+        <td class="text-nowrap">{{ row.site_code }} / {{ row.equipment_code }}</td>
+        <td>{{ row.closure.author_name if row.closure else row.author }}</td>
+        <td class="text-nowrap">{{ row.performed_at|datetime }}</td>
+        <td>{% if not row.closure %}<span class="badge text-bg-secondary">No closure found</span>{% elif row.closure.status == "pending" %}{{ pending_badge() }}{% else %}<span class="badge text-bg-success">Final</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% elif not errors %}
+  <div class="text-center py-5">
+    {% if result.page > 1 %}
+    <p>There is nothing on page {{ result.page }}.</p>
+    <a href="{{ first_url }}">Go to the first page</a>
+    {% elif values %}
+    <p class="mb-1">No report matches these filters.</p>
+    <p>{% if values.text %}The search uses whole words, and ignores very common ones such as "the". {% endif %}Change them, or <a href="/reports">clear the filters</a>.</p>
+    {% else %}
+    <p>There is no report yet. A report is entered when an intervention is closed.</p>
+    <a href="/?status=in_progress">Go to the interventions in progress</a>
+    {% endif %}
+  </div>
+  {% endif %}
+  {% if values.text and result.rows %}<p class="small text-secondary">Reports with at least one of these words, newest first.</p>{% endif %}
+
+  {% if result.rows and (previous_url or next_url) %}
+  <nav class="d-flex align-items-center gap-3" aria-label="Pages">
+    {% if previous_url %}<a href="{{ previous_url }}">Previous</a>{% endif %}
+    <span>Page {{ result.page }}</span>
+    {% if next_url %}<a href="{{ next_url }}">Next</a>{% endif %}
+  </nav>
+  {% endif %}
+</div>
+{% endblock %}

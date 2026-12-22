@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<requests>
+  <request external_ref="REQ-2026-001">
+    <site_code>FES</site_code>
+    <equipment_code>PUMP-01</equipment_code>
+    <title>Abnormal noise</title>
+    <description>Noise at start-up</description>
+    <priority>high</priority>
+  </request>
+  <request external_ref="REQ-2026-001">
+    <site_code>FES</site_code>
+    <equipment_code>PUMP-01</equipment_code>
+    <title>Same reference, other title</title>
+    <description>Noise at start-up</description>
+    <priority>high</priority>
+  </request>
+  <request external_ref="REQ-2026-002">
+    <site_code>FES</site_code>
+    <equipment_code>COMP-01</equipment_code>
+    <title>Oil change</title>
+    <description></description>
+    <priority>low</priority>
+  </request>
+</requests>

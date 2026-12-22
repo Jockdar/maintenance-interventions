@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% from "macros.html" import alerts %}
+{% block title %}Stock{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+  <h1 class="h3 mb-0">Stock</h1>
+  <a class="btn btn-primary" href="/stock/receive">+ Receive parts</a>
+</div>
+
+{{ alerts([], notice=notice) }}
+
+<form method="get" action="/stock" class="row g-2 align-items-end mb-3"
+      hx-get="/stock" hx-trigger="change" hx-select="#results" hx-target="#results"
+      hx-swap="outerHTML" hx-push-url="true">
+  <div class="col-8 col-md-4">
+    <label for="site_id" class="form-label small mb-1">Site</label>
+    <select id="site_id" name="site_id" class="form-select form-select-sm" autocomplete="off">
+      {% for s in sites %}
+      <option value="{{ s.id }}" {{ "selected" if s.id == site.id }}>{{ s.name }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="col-auto"><noscript><button class="btn btn-sm btn-secondary">Show</button></noscript></div>
+</form>
+
+<div id="results">
+  <h2 class="h5">{{ site.name }}</h2>
+  {% if rows %}
+  <div class="table-responsive">
+  <table class="table table-hover align-middle">
+    <thead>
+      <tr><th>Part</th><th class="text-end">Physical</th><th class="text-end">Reserved</th><th class="text-end">Available</th><th class="text-end">Interventions holding it</th><th>Actions</th></tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+      {% set address = "?site_id=" ~ site.id ~ "&part_id=" ~ row.part_id %}
+      <tr>
+        <td>{{ row.name }}<div class="small text-secondary">{{ row.reference }}</div></td>
+        <td class="text-end">{{ row.physical }}</td>
+        <td class="text-end">{{ row.reserved }}</td>
+        <td class="text-end fw-semibold {{ 'text-danger' if row.available == 0 }}">{{ row.available }}</td>
+        <td class="text-end">{{ row.interventions }}</td>
+        <td class="text-nowrap">
+          <a class="btn btn-sm btn-outline-primary" href="/stock/receive{{ address }}">Receive<span class="visually-hidden">: {{ row.name }}</span></a>
+          <a class="btn btn-sm btn-outline-secondary" href="/stock/adjust{{ address }}">Adjust<span class="visually-hidden">: {{ row.name }}</span></a>
+          <a class="btn btn-sm btn-link" href="/stock/movements{{ address }}">Movements<span class="visually-hidden">: {{ row.name }}</span></a>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="small text-secondary">Available = physical - reserved.</p>
+  {% else %}
+  <p>There is no part yet, so there is nothing to show.</p>
+  {% endif %}
+</div>
+{% endblock %}

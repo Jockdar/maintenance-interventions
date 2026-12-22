@@ -1,0 +1,26 @@
+{
+  "_id": "20000000-0000-4000-8000-000000000003",
+  "schema_version": 1,
+  "intervention_id": "10000000-0000-4000-8000-000000000003",
+  "type": "repair",
+  "site_code": "FES",
+  "equipment_code": "CONV-01",
+  "author": "n.khender",
+  "performed_at": "2026-11-24T10:00:00Z",
+  "summary": "Drive roller bearing replaced",
+  "symptoms": [
+    "Abnormal noise",
+    "Vibration"
+  ],
+  "diagnosis": "Worn bearing",
+  "actions": [
+    {
+      "description": "Bearing replaced",
+      "duration_min": 45
+    },
+    {
+      "description": "Belt tension adjusted",
+      "duration_min": 15
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "_id": "20000000-0000-4000-8000-000000000004",
+  "schema_version": 1,
+  "intervention_id": "10000000-0000-4000-8000-000000000004",
+  "type": "repair",
+  "site_code": "CAS",
+  "equipment_code": "MOTOR-01",
+  "author": "n.khender",
+  "performed_at": "2026-12-02T10:00:00Z",
+  "summary": "Loose power connection tightened",
+  "symptoms": [
+    "Random stops"
+  ],
+  "diagnosis": "Loose terminal in the connection box",
+  "actions": [
+    {
+      "description": "Terminals tightened",
+      "duration_min": 30
+    }
+  ]
+}

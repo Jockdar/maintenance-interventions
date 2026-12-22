@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Maintenance{% endblock %}</title>
+  {# HTMX: "Back" asks the server again instead of showing a stored copy, and a page with an
+     error message about a filter (422) or about MongoDB (503) is displayed too. #}
+  <meta name="htmx-config" content='{"historyCacheSize": 0, "refreshOnHistoryMiss": true, "responseHandling": [{"code": "204", "swap": false}, {"code": "[23]..", "swap": true}, {"code": "422|503", "swap": true}, {"code": "[45]..", "swap": false, "error": true}]}'>
+  <link rel="stylesheet" href="/static/bootstrap-5.3.9.min.css">
+  <link rel="stylesheet" href="/static/app.css">
+  <script>document.documentElement.classList.add("js")</script>
+  <script src="/static/htmx-2.0.11.min.js" defer></script>
+  <script src="/static/app.js" defer></script>
+</head>
+<body class="app">
+
+<header class="topbar d-flex align-items-center gap-3 px-3 py-2 border-bottom">
+  <button type="button" id="menu-button" class="menu-button btn btn-outline-secondary btn-sm"
+          aria-controls="sidebar" aria-expanded="false">Menu</button>
+  <a class="d-lg-none fw-semibold text-decoration-none text-body" href="/">Maintenance</a>
+  {% if current_user %}
+  {# Applied on selection by HTMX, without reloading: nothing typed in the page is lost. #}
+  <form method="post" action="/current-user" class="d-flex align-items-center gap-2 ms-auto"
+        hx-post="/current-user" hx-trigger="change" hx-swap="none"
+        hx-on::after-request="if (!event.detail.successful) location.reload()">
+    {# After a refused form the address accepts only POST, so go back to the page itself. #}
+    <input type="hidden" name="next" value="{{ return_to or request.url.path }}">
+    <label for="user_id" class="small text-nowrap"><span class="d-none d-sm-inline">Current user</span><span class="d-sm-none">User</span></label>
+    <select id="user_id" name="user_id" class="form-select form-select-sm" autocomplete="off">
+      {% for user in users %}
+      <option value="{{ user.id }}" {{ "selected" if user.id == current_user.id }}>{{ user.full_name }}</option>
+      {% endfor %}
+    </select>
+    <noscript><button class="btn btn-sm btn-outline-secondary">Change</button></noscript>
+  </form>
+  {% endif %}
+</header>
+
+<aside id="sidebar" class="sidebar bg-body-tertiary p-3">
+  <a class="d-none d-lg-block fs-5 fw-semibold text-decoration-none text-body mb-3 px-2" href="/">Maintenance</a>
+  <nav aria-label="Main menu">
+    {% for group, links in NAVIGATION %}
+    <div class="small text-secondary px-2 mb-1">{{ group }}</div>
+    <ul class="nav flex-column mb-3">
+      {% for text, address, prefix in links %}
+      {% set active = request.url.path == address or request.url.path.startswith(prefix) %}
+      <li class="nav-item">
+        <a class="nav-link px-2 py-1 {{ 'active' if active }}" href="{{ address }}" {% if active %}aria-current="page"{% endif %}>{{ text }}</a>
+      </li>
+      {% endfor %}
+    </ul>
+    {% endfor %}
+  </nav>
+</aside>
+
+<main class="page p-3 p-lg-4">
+  {% block content %}{% endblock %}
+</main>
+</body>
+</html>

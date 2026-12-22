@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% from "macros.html" import alerts, status_badge, pending_badge with context %}
+{% block title %}Interventions{% endblock %}
+
+{% macro select(name, text, all_text, items, field) %}
+<div class="col-6 col-md-4 col-xl">
+  <label for="{{ name }}" class="form-label small mb-1">{{ text }}</label>
+  <select id="{{ name }}" name="{{ name }}" class="form-select form-select-sm">
+    <option value="">{{ all_text }}</option>
+    {% for item in items %}
+    <option value="{{ item.id }}" {{ "selected" if typed.get(name) == item.id|string }}>{{ item[field] }}</option>
+    {% endfor %}
+  </select>
+</div>
+{% endmacro %}
+
+{% macro day(name, text) %}
+<div class="col-6 col-md-4 col-xl">
+  <label for="{{ name }}" class="form-label small mb-1">{{ text }}</label>
+  <input type="date" id="{{ name }}" name="{{ name }}" class="form-control form-control-sm" value="{{ typed.get(name) }}">
+</div>
+{% endmacro %}
+
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+  <h1 class="h3 mb-0">Interventions</h1>
+  <a class="btn btn-primary" href="/interventions/new">+ New intervention</a>
+</div>
+
+{# HTMX replaces only #results when a filter changes. Without JavaScript, the button works. #}
+<form method="get" action="/" class="row g-2 align-items-end mb-3"
+      hx-get="/" hx-trigger="change, submit" hx-select="#results" hx-target="#results"
+      hx-swap="outerHTML" hx-push-url="true">
+  <input type="hidden" name="status" value="{{ values.status }}">
+  {{ select("site_id", "Site", "All sites", sites, "name") }}
+  {{ select("priority", "Priority", "All priorities", [{"id": "low", "text": "Low"}, {"id": "medium", "text": "Medium"}, {"id": "high", "text": "High"}, {"id": "critical", "text": "Critical"}], "text") }}
+  {{ select("technician_id", "Technician", "All technicians", technicians, "full_name") }}
+  {{ day("date_from", "Created from") }}
+  {{ day("date_to", "Created until") }}
+  <div class="col-6 col-md-4 col-xl-auto">
+    <noscript><button class="btn btn-sm btn-secondary">Filter</button></noscript>
+    <a class="btn btn-sm btn-link px-0" href="/">Clear filters</a>
+  </div>
+</form>
+
+<div id="results">
+  {{ alerts(errors, "The list was not loaded. Correct the filter, or clear the filters.") }}
+
+  {% if tabs %}
+  <ul class="nav nav-tabs mb-2" aria-label="Status">
+    {% for tab in tabs %}
+    <li class="nav-item">
+      <a class="nav-link px-2 px-md-3 {{ 'active' if tab.active }}" href="{{ tab.url }}" {% if tab.active %}aria-current="true"{% endif %}>{{ tab.text }} <span class="text-secondary">{{ tab.count }}</span></a>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+
+  {% if result.rows %}
+  <div class="table-responsive">
+  <table class="table table-hover align-middle">
+    <thead>
+      <tr><th>Title</th><th>Equipment</th><th>Priority</th><th>Status</th><th>Technician</th><th>Created</th><th class="text-nowrap">Next step</th></tr>
+    </thead>
+    <tbody>
+      {% for row in result.rows %}
+      <tr>
+        <td><a href="/interventions/{{ row.id }}">{{ row.title }}</a></td>
+        <td><span class="text-nowrap">{{ row.site_code }} / {{ row.equipment_code }}</span><div class="small text-secondary">{{ row.equipment_name }}</div></td>
+        <td>{{ row.priority|label }}</td>
+        <td>{{ status_badge(row.status) }} {% if row.closure_pending %}{{ pending_badge() }}{% endif %}</td>
+        <td>{{ row.technician_name or "Not assigned" }}</td>
+        <td class="text-nowrap">{{ row.created_at|datetime }}</td>
+        <td>{% if row.next_step %}<a class="btn btn-sm btn-outline-primary" href="/interventions/{{ row.id }}#next-step">{{ row.next_step|label }}<span class="visually-hidden">: {{ row.title }}</span></a>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% elif not errors %}
+  <div class="text-center py-5">
+    {% if result.page > 1 %}
+    <p>There is nothing on page {{ result.page }}.</p>
+    <a href="{{ first_url }}">Go to the first page</a>
+    {% elif values %}
+    <p class="mb-1">No intervention matches these filters.</p>
+    <p>Choose another tab, <a href="/">clear the filters</a>, or <a href="/interventions/new">create an intervention</a>.</p>
+    {% else %}
+    <p>There is no intervention yet.</p>
+    <a href="/interventions/new">Create the first intervention</a>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  {% if result.rows and (previous_url or next_url) %}
+  <nav class="d-flex align-items-center gap-3" aria-label="Pages">
+    {% if previous_url %}<a href="{{ previous_url }}">Previous</a>{% endif %}
+    <span>Page {{ result.page }}</span>
+    {% if next_url %}<a href="{{ next_url }}">Next</a>{% endif %}
+  </nav>
+  {% endif %}
+</div>
+{% endblock %}

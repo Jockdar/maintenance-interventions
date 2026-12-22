@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% from "macros.html" import alerts, import_kind %}
+{% block title %}Imports{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">Imports</h1>
+{{ alerts(errors, "Nothing was imported. Choose a .json or .xml file, then import again.") }}
+
+<form method="post" action="/imports" enctype="multipart/form-data" class="card mb-4">
+  <div class="card-body">
+    <label for="file" class="form-label required">File to import</label>
+    <div class="d-flex flex-wrap gap-2">
+      <input type="file" id="file" name="file" class="form-control w-auto mw-100 flex-grow-1" accept=".json,.xml" required>
+      <button class="btn btn-primary">Import file</button>
+    </div>
+    <div class="form-text">Equipment catalog in JSON, or intervention requests in XML. Maximum 5 MB. Importing the same file again creates no duplicate.</div>
+  </div>
+</form>
+
+<h2 class="h5">Previous imports</h2>
+{% if runs %}
+<div class="table-responsive">
+<table class="table table-hover align-middle">
+  <thead>
+    <tr><th>File</th><th>Content</th><th>Result</th><th class="text-end">Inserted</th><th class="text-end">Updated</th><th class="text-end">Skipped</th><th class="text-end">Rejected</th><th>Author</th><th>Date</th></tr>
+  </thead>
+  <tbody>
+    {% for run in runs %}
+    <tr>
+      <td class="text-break" style="min-width: 16rem"><a href="/imports/{{ run.id }}">{{ run.filename }}</a></td>
+      <td>{{ import_kind(run.kind) }}</td>
+      {% if run.accepted %}
+      <td><span class="badge text-bg-success">Processed</span></td>
+      <td class="text-end">{{ run.inserted }}</td>
+      <td class="text-end">{{ run.updated }}</td>
+      <td class="text-end">{{ run.skipped }}</td>
+      <td class="text-end">{{ run.rejected }}</td>
+      {% else %}
+      <td colspan="5"><span class="badge text-bg-danger">File refused</span></td>
+      {% endif %}
+      <td>{{ run.author_name }}</td>
+      <td class="text-nowrap">{{ run.created_at|datetime }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% if runs|length == 50 %}<p class="small text-secondary">Only the 50 most recent imports are shown.</p>{% endif %}
+{% else %}
+<p>No file was imported yet. Choose a file above to start.</p>
+{% endif %}
+{% endblock %}

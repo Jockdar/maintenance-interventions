@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Movements of {{ part.name }}{% endblock %}
+{% macro signed(value) %}{{ "%+d"|format(value) if value else "0" }}{% endmacro %}
+{% block content %}
+<a class="small" href="/stock?site_id={{ site.id }}">Back to the stock</a>
+<h1 class="h3 mt-1 mb-1">Movements of {{ part.name }}</h1>
+<p class="text-secondary">{{ part.reference }}, {{ site.name }}. Newest first.</p>
+{% if result.rows %}
+<div class="table-responsive">
+<table class="table table-hover align-middle">
+  <thead><tr><th>Date</th><th>Movement</th><th class="text-end">Physical change</th><th class="text-end">Reserved change</th><th class="text-end">Physical after</th><th class="text-end">Reserved after</th><th>Intervention</th><th>Author</th></tr></thead>
+  <tbody>
+    {% for row in result.rows %}
+    <tr>
+      <td class="text-nowrap">{{ row.created_at|datetime }}</td>
+      <td>{{ row.kind|label }}</td>
+      <td class="text-end">{{ signed(row.physical_delta) }}</td>
+      <td class="text-end">{{ signed(row.reserved_delta) }}</td>
+      <td class="text-end fw-semibold">{{ row.physical }}</td>
+      <td class="text-end fw-semibold">{{ row.reserved }}</td>
+      <td>{% if row.intervention_id %}<a href="/interventions/{{ row.intervention_id }}">{{ row.intervention_title }}</a>{% endif %}</td>
+      <td>{{ row.author_name }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<p>There is no movement {{ "on this page" if result.page > 1 else "yet" }}. <a href="/stock?site_id={{ site.id }}">Go back to the stock</a>.</p>
+{% endif %}
+{% if result.page > 1 or result.has_next %}
+{% set address = "/stock/movements?site_id=" ~ site.id ~ "&part_id=" ~ part.id ~ "&page=" %}
+<nav class="d-flex align-items-center gap-3" aria-label="Pages">
+  {% if result.page > 1 %}<a href="{{ address }}{{ result.page - 1 }}">Previous</a>{% endif %}
+  <span>Page {{ result.page }}</span>
+  {% if result.has_next %}<a href="{{ address }}{{ result.page + 1 }}">Next</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

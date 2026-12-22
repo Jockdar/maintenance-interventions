@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<requests>
+  <request external_ref="REQ-2026-001">
+    <site_code>FES</site_code>
+    <equipment_code>PUMP-01</equipment_code>
+    <title>Abnormal noise</title>
+    <description>Noise at start-up</description>
+    <priority>high</priority>
+  </request>
+  <request external_ref="REQ-2026-002">
+    <site_code>FES</site_code>
+    <equipment_code>COMP-01</equipment_code>
+    <title>Oil change</title>
+    <description></description>
+    <priority>low</priority>
+  </request>
+  <request external_ref="REQ-2026-003">
+    <site_code>CAS</site_code>
+    <equipment_code>PRESS-01</equipment_code>
+    <title>Slow press cycle</title>
+    <description>Cycle 20% longer than usual</description>
+    <priority>medium</priority>
+  </request>
+</requests>

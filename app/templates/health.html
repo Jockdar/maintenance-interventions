@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Health</title>
+</head>
+<body>
+  <h1>Health</h1>
+  <ul>
+    {% for name, available in databases.items() %}
+    <li>{{ name }}: {{ "available" if available else "unavailable" }}</li>
+    {% endfor %}
+  </ul>
+</body>
+</html>

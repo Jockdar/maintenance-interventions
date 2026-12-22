@@ -1,0 +1,7 @@
+{
+  "equipment": [
+    {"site_code": "FES", "code": "FAN-01", "name": "Extraction fan", "category": "fan"},
+    {"site_code": "FES", "code": "FAN-02", "category": "fan"},
+    {"site_code": "CAS", "code": "CRANE-02", "name": "", "category": "crane"}
+  ]
+}

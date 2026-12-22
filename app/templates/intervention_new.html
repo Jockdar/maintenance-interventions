@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% from "macros.html" import alerts %}
+{% set return_to = "/interventions/new" %}
+{% block title %}New intervention{% endblock %}
+{% block content %}
+<a class="small" href="/">Back to the interventions</a>
+<h1 class="h3 mt-1 mb-3">New intervention</h1>
+{{ alerts(errors, hint) }}
+<form method="post" action="/interventions" class="col-lg-8">
+  <p class="small text-secondary"><span class="required">Required fields are marked with</span></p>
+  <input type="hidden" name="creation_key" value="{{ typed.creation_key }}">
+  <div class="mb-3">
+    <label for="equipment_id" class="form-label required">Equipment</label>
+    <select id="equipment_id" name="equipment_id" class="form-select" required>
+      <option value="">Choose an equipment</option>
+      {% for site in sites %}
+      <optgroup label="{{ site.name }}">
+        {% for e in equipment if e.site_code == site.code %}
+        <option value="{{ e.id }}" {{ "selected" if typed.equipment_id == e.id|string }}>{{ e.code }}: {{ e.name }}</option>
+        {% endfor %}
+      </optgroup>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="mb-3">
+    <label for="title" class="form-label required">Title</label>
+    <input id="title" name="title" class="form-control" maxlength="200" required value="{{ typed.title }}">
+  </div>
+  <div class="mb-3">
+    <label for="description" class="form-label">Description</label>
+    <textarea id="description" name="description" class="form-control" rows="4" maxlength="5000">{{ typed.description }}</textarea>
+  </div>
+  <div class="mb-3">
+    <label for="priority" class="form-label required">Priority</label>
+    <select id="priority" name="priority" class="form-select" required>
+      <option value="">Choose a priority</option>
+      {% for value in ["low", "medium", "high", "critical"] %}
+      <option value="{{ value }}" {{ "selected" if typed.priority == value }}>{{ value|label }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  {# No "required" on the reason: the browser cannot point at a field inside a closed section.
+     The server checks it, and the section opens again if the reason is empty. #}
+  <details class="mb-4" {{ "open" if not (typed.reason or "")|trim }}>
+    <summary>More options</summary>
+    <div class="mt-2">
+      <label for="reason" class="form-label required">Reason recorded in the history</label>
+      <input id="reason" name="reason" class="form-control" maxlength="200" value="{{ typed.reason }}">
+    </div>
+  </details>
+  <button class="btn btn-primary">Create intervention</button>
+</form>
+{% endblock %}

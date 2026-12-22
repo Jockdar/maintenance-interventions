@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+{% from "macros.html" import alerts %}
+{% set base = "/interventions/" ~ intervention.id %}
+{% set return_to = base ~ "/close" %}
+{% set report = typed.report %}
+{% block title %}Close: {{ intervention.title }}{% endblock %}
+
+{% macro remove_button(what) %}
+<button type="button" class="btn btn-sm btn-outline-secondary js-only" data-remove-line aria-label="Remove this {{ what }}">Remove</button>
+{% endmacro %}
+
+{# One line of each list. The server ignores the empty ones. #}
+{% macro checklist_line(line={}) %}
+<div class="line row g-2 mb-3 align-items-center">
+  <div class="col-md-5"><input name="checklist.item" class="form-control" maxlength="200" placeholder="Item checked" aria-label="Item checked" value="{{ line.item }}"></div>
+  <div class="col-md-2">
+    <select name="checklist.ok" class="form-select" aria-label="Result">
+      <option value="">Result</option>
+      <option value="true" {{ "selected" if line.ok == "true" }}>OK</option>
+      <option value="false" {{ "selected" if line.ok == "false" }}>Not OK</option>
+    </select>
+  </div>
+  <div class="col-md"><input name="checklist.comment" class="form-control" maxlength="5000" placeholder="Comment (optional)" aria-label="Comment" value="{{ line.comment }}"></div>
+  <div class="col-md-auto">{{ remove_button("checklist item") }}</div>
+</div>
+{% endmacro %}
+
+{% macro measurement_line(line={}) %}
+<div class="line row g-2 mb-3 align-items-end">
+  <label class="col-8 col-md small">Name<input name="measurements.name" class="form-control" maxlength="200" value="{{ line.name }}"></label>
+  <label class="col-4 col-md-2 small">Unit<input name="measurements.unit" class="form-control" maxlength="200" value="{{ line.unit }}"></label>
+  {% for field, text in [("value", "Value"), ("min", "Minimum"), ("max", "Maximum")] %}
+  <label class="col-4 col-md-2 small">{{ text }}<input type="number" step="any" name="measurements.{{ field }}" class="form-control" value="{{ line[field] }}"></label>
+  {% endfor %}
+  <div class="col-md-auto">{{ remove_button("measurement") }}</div>
+</div>
+{% endmacro %}
+
+{% macro symptom_line(line="") %}
+<div class="line row g-2 mb-3 align-items-center">
+  <div class="col"><input name="symptoms" class="form-control" maxlength="200" placeholder="Symptom" aria-label="Symptom" value="{{ line }}"></div>
+  <div class="col-auto">{{ remove_button("symptom") }}</div>
+</div>
+{% endmacro %}
+
+{% macro action_line(line={}) %}
+<div class="line row g-2 mb-3 align-items-center">
+  <div class="col-md"><input name="actions.description" class="form-control" maxlength="200" placeholder="Action done" aria-label="Action done" value="{{ line.description }}"></div>
+  <div class="col-7 col-md-3"><input type="number" name="actions.duration_min" class="form-control" min="1" max="100000" placeholder="Duration (minutes)" aria-label="Duration in minutes" value="{{ line.duration_min }}"></div>
+  <div class="col-auto">{{ remove_button("action") }}</div>
+</div>
+{% endmacro %}
+
+{# A list with its typed lines, or one empty line. Without JavaScript, two more are shown. #}
+{% macro line_list(name, title, line, add_text, note="") %}
+<fieldset class="mb-4">
+  <legend class="h6">{{ title }}</legend>
+  {% if note %}<p class="small text-secondary mb-2">{{ note }}</p>{% endif %}
+  {% for typed_line in report[name] or [] %}{{ line(typed_line) }}{% else %}{{ line() }}{% endfor %}
+  {# HTMX would turn <noscript> into real hidden fields, and it needs JavaScript anyway. #}
+  {% if "HX-Request" not in request.headers %}<noscript>{{ line() }}{{ line() }}</noscript>{% endif %}
+  <template id="{{ name }}-line">{{ line() }}</template>
+  <button type="button" class="btn btn-sm btn-outline-primary js-only" data-add-line="{{ name }}-line">{{ add_text }}</button>
+</fieldset>
+{% endmacro %}
+
+{% block content %}
+<a class="small" href="{{ base }}">Back to the intervention</a>
+<h1 class="h3 mt-1 mb-1">Close with a report</h1>
+<p class="text-secondary">{{ intervention.title }}, {{ intervention.equipment_code }}: {{ intervention.equipment_name }}, {{ intervention.site_name }}</p>
+{{ alerts(errors, hint) }}
+
+<form method="post" action="{{ base }}/close" class="col-xl-10">
+  <input type="hidden" name="operation_id" value="{{ typed.operation_id }}">
+
+  {# Choosing a type replaces only the fields of the type: the rest of the form is kept. #}
+  <fieldset class="mb-3" hx-target="#type-fields" hx-select="#type-fields" hx-swap="outerHTML" hx-sync="this:replace">
+    <legend class="form-label fs-6 required">Type of report</legend>
+    {% for type in report_types %}
+    <div class="form-check form-check-inline js-only">
+      <input type="radio" class="form-check-input" id="type_{{ type }}" name="type" value="{{ type }}" required autocomplete="off"
+             {{ "checked" if report.type == type }} hx-get="{{ base }}/close">
+      <label class="form-check-label" for="type_{{ type }}">{{ type|label }}</label>
+    </div>
+    {% endfor %}
+    <noscript>
+      {% for type in report_types %}<a class="me-3" href="{{ base }}/close?type={{ type }}">{{ type|label }}{{ " (chosen)" if report.type == type }}</a>{% endfor %}
+    </noscript>
+  </fieldset>
+
+  <div class="mb-3">
+    <label for="performed_at" class="form-label required">Date of the work (Moroccan time)</label>
+    <input type="datetime-local" id="performed_at" name="performed_at" class="form-control w-auto" required value="{{ report.performed_at }}">
+  </div>
+  <div class="mb-4">
+    <label for="summary" class="form-label required">Summary</label>
+    <textarea id="summary" name="summary" class="form-control" rows="2" maxlength="5000" required>{{ report.summary }}</textarea>
+  </div>
+
+  <div id="type-fields">
+    {% if report.type == "inspection" %}
+    <p class="small text-secondary">At least one checklist item or one measurement. Empty lines are ignored.</p>
+    {{ line_list("checklist", "Checklist", checklist_line, "Add a checklist item") }}
+    {{ line_list("measurements", "Measurements", measurement_line, "Add a measurement",
+                 "A value outside its minimum and maximum is marked out of tolerance automatically.") }}
+    {% elif report.type == "repair" %}
+    {{ line_list("symptoms", "Symptoms", symptom_line, "Add a symptom", "At least one.") }}
+    <div class="mb-4">
+      <label for="diagnosis" class="form-label required">Diagnosis</label>
+      <textarea id="diagnosis" name="diagnosis" class="form-control" rows="2" maxlength="5000" required>{{ report.diagnosis }}</textarea>
+    </div>
+    {{ line_list("actions", "Actions", action_line, "Add an action", "At least one, with its duration in minutes.") }}
+    {% else %}
+    <p class="text-secondary">Choose the type of report to see its fields.</p>
+    {% endif %}
+  </div>
+
+  <div class="mb-3">
+    <label for="reason" class="form-label required">Reason</label>
+    <input id="reason" name="reason" class="form-control" maxlength="200" required value="{{ typed.reason }}">
+  </div>
+  {% set reserved = parts|selectattr("status", "equalto", "active")|sum(attribute="quantity") %}
+  <p>Closing is final. {% if reserved %}The parts reserved for this intervention ({{ reserved }}) are consumed.{% else %}No part is reserved, so none is consumed.{% endif %}</p>
+  {% if demo_mode %}
+  <div class="form-check mb-3">
+    <input type="checkbox" class="form-check-input" id="simulate_interruption" name="simulate_interruption" autocomplete="off" {{ "checked" if typed.simulate_interruption == "on" }}>
+    <label class="form-check-label" for="simulate_interruption">Simulate interruption after saving the report</label>
+    <div class="form-text">Demo mode: the application stops, and must be started again to resume the closure.</div>
+  </div>
+  {% endif %}
+  <button class="btn btn-primary">Close intervention</button>
+</form>
+{% endblock %}

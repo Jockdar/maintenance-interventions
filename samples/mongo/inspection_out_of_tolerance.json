@@ -1,0 +1,41 @@
+{
+  "_id": "20000000-0000-4000-8000-000000000001",
+  "schema_version": 1,
+  "intervention_id": "10000000-0000-4000-8000-000000000001",
+  "type": "inspection",
+  "site_code": "FES",
+  "equipment_code": "PUMP-01",
+  "author": "n.khender",
+  "performed_at": "2026-11-10T10:00:00Z",
+  "summary": "Quarterly inspection, motor temperature too high",
+  "checklist": [
+    {
+      "item": "Guard in place",
+      "ok": true,
+      "comment": ""
+    },
+    {
+      "item": "No visible leak",
+      "ok": false,
+      "comment": "Slight leak at the seal"
+    }
+  ],
+  "measurements": [
+    {
+      "name": "temperature",
+      "unit": "C",
+      "value": 92.0,
+      "min": 20.0,
+      "max": 80.0,
+      "out_of_tolerance": true
+    },
+    {
+      "name": "pressure",
+      "unit": "bar",
+      "value": 4.2,
+      "min": 3.0,
+      "max": 6.0,
+      "out_of_tolerance": false
+    }
+  ]
+}

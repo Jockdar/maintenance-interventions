@@ -1,0 +1,141 @@
+PostgreSQL 16.16 (Debian 16.16-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+
+Interventions per status:
+  closed        47946
+  cancelled      1437
+  open            272
+  assigned        206
+  in_progress     139
+
+Query, with {'status': 'open', 'limit': 21, 'offset': 0}:
+-- Q1: interventions with combined filters, newest first (Interventions page).
+-- The code replaces the FILTERS line with "AND ..." clauses taken from a fixed list.
+SELECT i.id,
+       i.title,
+       i.priority,
+       i.status,
+       i.created_at,
+       s.code AS site_code,
+       e.code AS equipment_code,
+       e.name AS equipment_name,
+       t.full_name AS technician_name,
+       c.id IS NOT NULL AS closure_pending
+FROM intervention i
+JOIN equipment e ON e.id = i.equipment_id
+JOIN site s ON s.id = e.site_id
+LEFT JOIN technician t ON t.id = i.technician_id
+LEFT JOIN closure_operation c ON c.intervention_id = i.id AND c.status = 'pending'
+WHERE true
+AND i.status = %(status)s
+ORDER BY i.created_at DESC, i.id DESC
+LIMIT %(limit)s OFFSET %(offset)s
+
+
+WITHOUT intervention_status_created_idx
+---------------------------------------
+Limit  (cost=3165.50..3276.37 rows=21 width=93) (actual time=27.559..32.616 rows=21 loops=1)
+  Buffers: shared hit=2628
+  ->  Nested Loop Left Join  (cost=3165.50..4553.96 rows=263 width=93) (actual time=27.558..32.611 rows=21 loops=1)
+        Join Filter: (c.intervention_id = i.id)
+        Buffers: shared hit=2628
+        ->  Nested Loop Left Join  (cost=3165.50..3212.69 rows=263 width=92) (actual time=21.494..26.073 rows=21 loops=1)
+              Buffers: shared hit=1890
+              ->  Nested Loop  (cost=3165.35..3202.15 rows=263 width=87) (actual time=21.490..26.053 rows=21 loops=1)
+                    Buffers: shared hit=1890
+                    ->  Gather Merge  (cost=3165.21..3195.19 rows=263 width=88) (actual time=21.474..25.991 rows=21 loops=1)
+                          Workers Planned: 1
+                          Workers Launched: 1
+                          Buffers: shared hit=1882
+                          ->  Sort  (cost=2165.20..2165.59 rows=155 width=88) (actual time=15.611..15.615 rows=11 loops=2)
+                                Sort Key: i.created_at DESC, i.id DESC
+                                Sort Method: quicksort  Memory: 57kB
+                                Buffers: shared hit=1882
+                                Worker 0:  Sort Method: quicksort  Memory: 25kB
+                                ->  Hash Join  (cost=6.50..2159.57 rows=155 width=88) (actual time=15.285..15.472 rows=136 loops=2)
+                                      Hash Cond: (i.equipment_id = e.id)
+                                      Buffers: shared hit=1837
+                                      ->  Parallel Seq Scan on intervention i  (cost=0.00..2152.65 rows=155 width=71) (actual time=14.527..14.666 rows=136 loops=2)
+                                            Filter: (status = 'open'::text)
+                                            Rows Removed by Filter: 24864
+                                            Buffers: shared hit=1785
+                                      ->  Hash  (cost=4.00..4.00 rows=200 width=33) (actual time=0.102..0.102 rows=200 loops=2)
+                                            Buckets: 1024  Batches: 1  Memory Usage: 23kB
+                                            Buffers: shared hit=4
+                                            ->  Seq Scan on equipment e  (cost=0.00..4.00 rows=200 width=33) (actual time=0.017..0.047 rows=200 loops=2)
+                                                  Buffers: shared hit=4
+                    ->  Memoize  (cost=0.14..0.22 rows=1 width=15) (actual time=0.002..0.002 rows=1 loops=21)
+                          Cache Key: e.site_id
+                          Cache Mode: logical
+                          Hits: 17  Misses: 4  Evictions: 0  Overflows: 0  Memory Usage: 1kB
+                          Buffers: shared hit=8
+                          ->  Index Scan using site_pkey on site s  (cost=0.13..0.21 rows=1 width=15) (actual time=0.005..0.005 rows=1 loops=4)
+                                Index Cond: (id = e.site_id)
+                                Buffers: shared hit=8
+              ->  Memoize  (cost=0.15..0.21 rows=1 width=21) (actual time=0.000..0.000 rows=0 loops=21)
+                    Cache Key: i.technician_id
+                    Cache Mode: logical
+                    Hits: 20  Misses: 1  Evictions: 0  Overflows: 0  Memory Usage: 1kB
+                    ->  Index Scan using technician_pkey on technician t  (cost=0.14..0.20 rows=1 width=21) (actual time=0.001..0.002 rows=0 loops=1)
+                          Index Cond: (id = i.technician_id)
+        ->  Materialize  (cost=0.00..1337.33 rows=1 width=32) (actual time=0.311..0.311 rows=0 loops=21)
+              Buffers: shared hit=738
+              ->  Seq Scan on closure_operation c  (cost=0.00..1337.33 rows=1 width=32) (actual time=6.059..6.059 rows=0 loops=1)
+                    Filter: (status = 'pending'::text)
+                    Rows Removed by Filter: 47946
+                    Buffers: shared hit=738
+Planning:
+  Buffers: shared hit=42
+Planning Time: 0.966 ms
+Execution Time: 32.687 ms
+Execution time of the 5 runs: 24.728 ms, 17.785 ms, 21.217 ms, 27.091 ms, 32.687 ms
+
+WITH intervention_status_created_idx
+------------------------------------
+Limit  (cost=0.72..149.57 rows=21 width=93) (actual time=5.842..5.971 rows=21 loops=1)
+  Buffers: shared hit=784
+  ->  Nested Loop Left Join  (cost=0.72..1971.25 rows=278 width=93) (actual time=5.841..5.967 rows=21 loops=1)
+        Join Filter: (c.intervention_id = i.id)
+        Buffers: shared hit=784
+        ->  Nested Loop Left Join  (cost=0.72..629.75 rows=278 width=92) (actual time=0.031..0.149 rows=21 loops=1)
+              Buffers: shared hit=46
+              ->  Nested Loop  (cost=0.57..618.91 rows=278 width=87) (actual time=0.029..0.135 rows=21 loops=1)
+                    Join Filter: (e.site_id = s.id)
+                    Rows Removed by Join Filter: 33
+                    Buffers: shared hit=46
+                    ->  Nested Loop  (cost=0.57..603.70 rows=278 width=88) (actual time=0.023..0.110 rows=21 loops=1)
+                          Buffers: shared hit=45
+                          ->  Index Scan using intervention_status_created_idx on intervention i  (cost=0.41..563.70 rows=278 width=71) (actual time=0.014..0.024 rows=21 loops=1)
+                                Index Cond: (status = 'open'::text)
+                                Buffers: shared hit=7
+                          ->  Memoize  (cost=0.15..0.23 rows=1 width=33) (actual time=0.003..0.003 rows=1 loops=21)
+                                Cache Key: i.equipment_id
+                                Cache Mode: logical
+                                Hits: 2  Misses: 19  Evictions: 0  Overflows: 0  Memory Usage: 3kB
+                                Buffers: shared hit=38
+                                ->  Index Scan using equipment_pkey on equipment e  (cost=0.14..0.22 rows=1 width=33) (actual time=0.002..0.002 rows=1 loops=19)
+                                      Index Cond: (id = i.equipment_id)
+                                      Buffers: shared hit=38
+                    ->  Materialize  (cost=0.00..1.06 rows=4 width=15) (actual time=0.000..0.001 rows=3 loops=21)
+                          Buffers: shared hit=1
+                          ->  Seq Scan on site s  (cost=0.00..1.04 rows=4 width=15) (actual time=0.004..0.005 rows=4 loops=1)
+                                Buffers: shared hit=1
+              ->  Memoize  (cost=0.15..0.21 rows=1 width=21) (actual time=0.000..0.000 rows=0 loops=21)
+                    Cache Key: i.technician_id
+                    Cache Mode: logical
+                    Hits: 20  Misses: 1  Evictions: 0  Overflows: 0  Memory Usage: 1kB
+                    ->  Index Scan using technician_pkey on technician t  (cost=0.14..0.20 rows=1 width=21) (actual time=0.001..0.001 rows=0 loops=1)
+                          Index Cond: (id = i.technician_id)
+        ->  Materialize  (cost=0.00..1337.33 rows=1 width=32) (actual time=0.277..0.277 rows=0 loops=21)
+              Buffers: shared hit=738
+              ->  Seq Scan on closure_operation c  (cost=0.00..1337.33 rows=1 width=32) (actual time=5.807..5.807 rows=0 loops=1)
+                    Filter: (status = 'pending'::text)
+                    Rows Removed by Filter: 47946
+                    Buffers: shared hit=738
+Planning:
+  Buffers: shared hit=42
+Planning Time: 1.076 ms
+Execution Time: 6.038 ms
+Execution time of the 5 runs: 3.713 ms, 5.358 ms, 6.008 ms, 7.784 ms, 6.038 ms
+
+CREATE INDEX intervention_status_created_idx ON public.intervention USING btree (status, created_at DESC, id DESC)
+Size of the index: 2464 kB (table: 14 MB)

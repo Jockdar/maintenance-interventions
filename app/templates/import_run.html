@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% from "macros.html" import import_kind %}
+{% block title %}Import of {{ run.filename }}{% endblock %}
+{% block content %}
+<a class="small" href="/imports">Back to the imports</a>
+<h1 class="h3 mt-1 mb-1 text-break">{{ run.filename }}</h1>
+<p class="text-secondary">{{ import_kind(run.kind) }}, imported by {{ run.author_name }}, {{ run.created_at|datetime }}</p>
+
+{% if not run.accepted %}
+<div class="alert alert-danger" role="alert">
+  <p class="fw-semibold mb-1">File refused. Nothing was imported.</p>
+  <p>Correct the errors below, then import the file again.</p>
+  <ul class="mb-0">
+    {% for error in run.file_error.splitlines() %}<li class="text-break">{{ error }}</li>{% endfor %}
+  </ul>
+</div>
+{% else %}
+{% if run.rejected %}
+<div class="alert alert-warning" role="status">
+  File processed, but {{ run.rejected }} of {{ lines|length }} records {{ "was" if run.rejected == 1 else "were" }} rejected.
+  A rejected record changed nothing. Correct the file, then import it again: the records already imported will not be duplicated.
+</div>
+{% else %}
+<div class="alert alert-success" role="status">File processed, no record was rejected. Nothing more to do here.</div>
+{% endif %}
+
+<dl class="row row-cols-2 row-cols-md-4 g-3 mb-3">
+  {% for name in ["inserted", "updated", "skipped", "rejected"] %}
+  <div class="col">
+    <div class="card card-body py-2">
+      <dt class="fw-normal text-secondary">{{ name|label }}</dt>
+      <dd class="fs-4 mb-0">{{ run[name] }}</dd>
+    </div>
+  </div>
+  {% endfor %}
+</dl>
+
+{% set colors = {"inserted": "success", "updated": "info", "skipped": "secondary", "rejected": "danger"} %}
+<div class="table-responsive">
+<table class="table align-middle">
+  <thead><tr><th class="text-end">Record</th><th>Key</th><th>Outcome</th><th>Reason</th></tr></thead>
+  <tbody>
+    {% for line in lines %}
+    <tr>
+      <td class="text-end">{{ line.position }}</td>
+      <td class="text-break">{{ line.record_key }}</td>
+      <td><span class="badge text-bg-{{ colors[line.outcome] }}">{{ line.outcome|label }}</span></td>
+      <td>{{ line.reason }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+{% endblock %}

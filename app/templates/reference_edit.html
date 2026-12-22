@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% from "macros.html" import alerts %}
+{% set address = "/reference/" ~ kind ~ "/" ~ (record.id if record else "new") %}
+{% set return_to = address %}
+{% set title = ("Edit " if record else "New ") ~ config.name %}
+{% set code_field, code_text = config.code %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<a class="small" href="/reference/{{ kind }}">Back to the list</a>
+<h1 class="h3 mt-1 mb-3">{{ title }}</h1>
+{{ alerts(errors, hint) }}
+<form method="post" action="{{ address }}" class="col-lg-6">
+  {% if record %}
+  <p>{% if kind == "equipment" %}{{ record.site_name }}, {% endif %}{{ code_text|lower }} <strong>{{ record[code_field] }}</strong>
+    <span class="d-block small text-secondary">{{ "The site and the code" if kind == "equipment" else "The " ~ code_text|lower }} cannot be changed: files and history refer to it.</span></p>
+  {% else %}
+  {% if kind == "equipment" %}
+  <div class="mb-3">
+    <label for="site_id" class="form-label required">Site</label>
+    <select id="site_id" name="site_id" class="form-select" required>
+      <option value="">Choose a site</option>
+      {% for site in sites %}<option value="{{ site.id }}" {{ "selected" if typed.site_id == site.id|string }}>{{ site.name }}</option>{% endfor %}
+    </select>
+  </div>
+  {% endif %}
+  <div class="mb-3">
+    <label for="{{ code_field }}" class="form-label required">{{ code_text }}</label>
+    <input id="{{ code_field }}" name="{{ code_field }}" class="form-control" maxlength="50" required value="{{ typed[code_field] }}">
+    <div class="form-text">It cannot be changed after the creation.</div>
+  </div>
+  {% endif %}
+  {% for field, text, maximum in config.fields %}
+  <div class="mb-3">
+    <label for="{{ field }}" class="form-label required">{{ text }}</label>
+    <input id="{{ field }}" name="{{ field }}" class="form-control" maxlength="{{ maximum }}" required value="{{ typed[field] }}">
+  </div>
+  {% endfor %}
+  {% if kind == "technicians" %}
+  <div class="form-check mb-3">
+    <input type="checkbox" class="form-check-input" id="is_active" name="is_active" {{ "checked" if typed.is_active }}>
+    <label class="form-check-label" for="is_active">Active</label>
+    <div class="form-text">An inactive technician can no longer be assigned. Current and past interventions keep their name.</div>
+  </div>
+  {% endif %}
+  <button class="btn btn-primary">{{ "Save changes" if record else "Create " ~ config.name }}</button>
+</form>
+{% endblock %}

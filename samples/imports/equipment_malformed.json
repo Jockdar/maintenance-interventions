@@ -1,0 +1,3 @@
+{
+  "equipment": [
+    { "site_code": "FES", "code": "FAN-01", "name": "Extraction fan", "category": "fan" }
