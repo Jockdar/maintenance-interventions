@@ -597,15 +597,3 @@ All the transitions are in [`docs/state-transitions.md`](docs/state-transitions.
 | Close | Its closure operation. If it is completed, the page says "Already closed". If it is pending, the page offers "Resume closure" |
 | Create reference data | Its code, which is unique |
 | Import | The site code and equipment code, or the external reference |
-
----
-
-## 11. Known limits
-
-- **No login.** The author is chosen in "Current user", at the top of the page.
-- **No partial consumption.** Closing consumes all the parts reserved for the intervention.
-- **No reassignment.** The technician cannot be changed after the assignment.
-- Reference data cannot be deleted. A technician can be made inactive.
-- A closed or cancelled intervention cannot be opened again.
-- The report search finds whole words, not parts of words. It follows the English word endings, so `change` does not find the French word `changé`.
-- After a stop of the application, nobody resumes the closure automatically: a user must click "Resume closure".
